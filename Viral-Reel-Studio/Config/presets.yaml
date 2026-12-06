@@ -1,0 +1,287 @@
+# Viral-Reel-Studio Editing Style Presets
+# STYLE.md overrides values from this file when manually customized or derived from references.
+
+default_preset: "CINEMATIC"
+
+presets:
+  CINEMATIC:
+    description: "Balanced storytelling pacing, clean typography, subtle zoom and filmic contrast."
+    avg_shot_duration_sec: 3.0
+    min_shot_duration_sec: 1.5
+    max_shot_duration_sec: 6.0
+    target_duration_sec: 30.0
+    hook_style: "strong_dialogue_or_visual"
+    hook_duration_sec: 3.0
+    hook_title_overlay: false
+    zoom_intensity: 0.06 # 6% smooth slow push-in
+    punch_in_probability: 0.25
+    transition_type: "cut" # Prefer clean cuts; crossfade only at beat/act shifts
+    transition_duration_sec: 0.25
+    letterbox: false
+    letterbox_ratio: 2.35
+    color_grade:
+      contrast: 1.07
+      saturation: 1.08
+      brightness: 0.01
+      gamma: 0.98
+      vignette: true
+    caption_style:
+      font_name: "Segoe UI"
+      font_file: "C:/Windows/Fonts/segoeuib.ttf"
+      font_size: 62
+      bold: true
+      primary_color: "&H00FFFFFF" # White (ASS BBGGRR)
+      highlight_color: "&H0000D7FF" # Warm Gold (#FFD700)
+      outline_color: "&H00000000"
+      back_color: "&H80000000"
+      outline: 3.5
+      shadow: 1.5
+      alignment: 2 # Bottom-center
+      margin_v: 310
+      animation: "pop"
+      word_highlight: true
+    audio:
+      music_intensity: 0.22
+      sfx_enabled: true
+      duck_music: true
+
+  FAST_PACED:
+    description: "High-retention 1.2-2.0s cuts, energetic punch-ins, dynamic word-by-word captions."
+    avg_shot_duration_sec: 1.6
+    min_shot_duration_sec: 0.9
+    max_shot_duration_sec: 2.8
+    target_duration_sec: 25.0
+    hook_style: "question_overlay_and_action"
+    hook_duration_sec: 2.2
+    hook_title_overlay: true
+    zoom_intensity: 0.10
+    punch_in_probability: 0.55
+    transition_type: "cut"
+    transition_duration_sec: 0.15
+    letterbox: false
+    color_grade:
+      contrast: 1.10
+      saturation: 1.14
+      brightness: 0.02
+      gamma: 0.97
+      vignette: false
+    caption_style:
+      font_name: "Impact"
+      font_file: "C:/Windows/Fonts/impact.ttf"
+      font_size: 72
+      bold: true
+      primary_color: "&H00FFFFFF"
+      highlight_color: "&H0000FFFF" # Yellow
+      outline_color: "&H00000000"
+      back_color: "&H99000000"
+      outline: 4.5
+      shadow: 2.0
+      alignment: 2
+      margin_v: 360
+      animation: "pop"
+      word_highlight: true
+    audio:
+      music_intensity: 0.30
+      sfx_enabled: true
+      duck_music: true
+
+  MOVIE_EDIT:
+    description: "Dialogue-preserving cinematic edits with emotional pacing and subtle letterbox option."
+    avg_shot_duration_sec: 3.6
+    min_shot_duration_sec: 1.8
+    max_shot_duration_sec: 7.5
+    target_duration_sec: 35.0
+    hook_style: "strong_dialogue"
+    hook_duration_sec: 3.5
+    hook_title_overlay: false
+    zoom_intensity: 0.04
+    punch_in_probability: 0.15
+    transition_type: "cut"
+    transition_duration_sec: 0.35
+    letterbox: true
+    letterbox_ratio: 2.35
+    color_grade:
+      contrast: 1.09
+      saturation: 1.04
+      brightness: -0.01
+      gamma: 0.96
+      vignette: true
+    caption_style:
+      font_name: "Georgia"
+      font_file: "C:/Windows/Fonts/georgiab.ttf"
+      font_size: 56
+      bold: true
+      primary_color: "&H00F4F4F4"
+      highlight_color: "&H0066D9EF" # Soft Amber
+      outline_color: "&H00000000"
+      back_color: "&H70000000"
+      outline: 3.0
+      shadow: 1.5
+      alignment: 2
+      margin_v: 320
+      animation: "fade"
+      word_highlight: false
+    audio:
+      music_intensity: 0.18
+      sfx_enabled: false
+      duck_music: true
+
+  MOTIVATIONAL:
+    description: "Bold opening visuals, dramatic pacing, punchy keyword highlights and driving music."
+    avg_shot_duration_sec: 2.4
+    min_shot_duration_sec: 1.2
+    max_shot_duration_sec: 4.5
+    target_duration_sec: 30.0
+    hook_style: "suspense_or_statement"
+    hook_duration_sec: 2.8
+    hook_title_overlay: true
+    zoom_intensity: 0.08
+    punch_in_probability: 0.40
+    transition_type: "fade"
+    transition_duration_sec: 0.20
+    letterbox: false
+    color_grade:
+      contrast: 1.12
+      saturation: 1.06
+      brightness: 0.00
+      gamma: 0.95
+      vignette: true
+    caption_style:
+      font_name: "Arial"
+      font_file: "C:/Windows/Fonts/arialbd.ttf"
+      font_size: 68
+      bold: true
+      primary_color: "&H00FFFFFF"
+      highlight_color: "&H0000C8FF"
+      outline_color: "&H00000000"
+      back_color: "&H80000000"
+      outline: 4.0
+      shadow: 2.0
+      alignment: 2
+      margin_v: 340
+      animation: "pop"
+      word_highlight: true
+    audio:
+      music_intensity: 0.32
+      sfx_enabled: true
+      duck_music: true
+
+  STORYTELLING:
+    description: "Sequential narrative flow, smooth continuity, clear readable captions."
+    avg_shot_duration_sec: 3.2
+    min_shot_duration_sec: 1.8
+    max_shot_duration_sec: 5.5
+    target_duration_sec: 38.0
+    hook_style: "intriguing_opening_line"
+    hook_duration_sec: 3.2
+    hook_title_overlay: true
+    zoom_intensity: 0.05
+    punch_in_probability: 0.20
+    transition_type: "fade"
+    transition_duration_sec: 0.25
+    letterbox: false
+    color_grade:
+      contrast: 1.05
+      saturation: 1.05
+      brightness: 0.01
+      gamma: 0.99
+      vignette: true
+    caption_style:
+      font_name: "Segoe UI"
+      font_file: "C:/Windows/Fonts/segoeuib.ttf"
+      font_size: 58
+      bold: true
+      primary_color: "&H00FFFFFF"
+      highlight_color: "&H005CE1E6"
+      outline_color: "&H00000000"
+      back_color: "&H75000000"
+      outline: 3.5
+      shadow: 1.0
+      alignment: 2
+      margin_v: 300
+      animation: "fade"
+      word_highlight: true
+    audio:
+      music_intensity: 0.20
+      sfx_enabled: true
+      duck_music: true
+
+  MINIMAL:
+    description: "Clean, unintrusive edits with natural color and understated captions."
+    avg_shot_duration_sec: 3.5
+    min_shot_duration_sec: 2.0
+    max_shot_duration_sec: 6.5
+    target_duration_sec: 28.0
+    hook_style: "clean_visual"
+    hook_duration_sec: 2.5
+    hook_title_overlay: false
+    zoom_intensity: 0.03
+    punch_in_probability: 0.10
+    transition_type: "cut"
+    transition_duration_sec: 0.20
+    letterbox: false
+    color_grade:
+      contrast: 1.02
+      saturation: 1.02
+      brightness: 0.00
+      gamma: 1.00
+      vignette: false
+    caption_style:
+      font_name: "Calibri"
+      font_file: "C:/Windows/Fonts/calibrib.ttf"
+      font_size: 54
+      bold: true
+      primary_color: "&H00FFFFFF"
+      highlight_color: "&H00E0E0E0"
+      outline_color: "&H00101010"
+      back_color: "&H60000000"
+      outline: 2.5
+      shadow: 1.0
+      alignment: 2
+      margin_v: 290
+      animation: "fade"
+      word_highlight: false
+    audio:
+      music_intensity: 0.15
+      sfx_enabled: false
+      duck_music: true
+
+  TALKING_HEAD:
+    description: "Speech-first editing: jump cuts removing dead air, subtle punch-ins, crisp captions."
+    avg_shot_duration_sec: 2.8
+    min_shot_duration_sec: 1.4
+    max_shot_duration_sec: 5.0
+    target_duration_sec: 32.0
+    hook_style: "strong_dialogue"
+    hook_duration_sec: 3.0
+    hook_title_overlay: false
+    zoom_intensity: 0.05
+    punch_in_probability: 0.45
+    transition_type: "cut"
+    transition_duration_sec: 0.0
+    letterbox: false
+    color_grade:
+      contrast: 1.04
+      saturation: 1.04
+      brightness: 0.02
+      gamma: 1.00
+      vignette: false
+    caption_style:
+      font_name: "Segoe UI"
+      font_file: "C:/Windows/Fonts/segoeuib.ttf"
+      font_size: 62
+      bold: true
+      primary_color: "&H00FFFFFF"
+      highlight_color: "&H0000E5FF"
+      outline_color: "&H00000000"
+      back_color: "&H80000000"
+      outline: 3.5
+      shadow: 1.5
+      alignment: 2
+      margin_v: 310
+      animation: "pop"
+      word_highlight: true
+    audio:
+      music_intensity: 0.12
+      sfx_enabled: false
+      duck_music: true

@@ -1,0 +1,100 @@
+# Viral-Reel-Studio Core Settings
+# Optimized for 8 GB RAM / 4-core CPU Windows environment (zero paid APIs)
+
+project:
+  name: "Viral-Reel-Studio"
+  version: "1.0.0"
+
+paths:
+  raw_footage: "Raw_Footage"
+  style_reference: "Style_Reference"
+  export: "Export"
+  assets: "Assets"
+  config: "Config"
+  logs: "logs"
+  cache_dir: ".cache" # Configurable via VRS_CACHE_DIR (D: locally or /content in Colab)
+
+system:
+  max_concurrent_jobs: 1 # Sequential rendering protects 8 GB RAM and Colab Free memory
+  ffmpeg_threads: 2 # Overridable via VRS_FFMPEG_THREADS
+  min_free_ram_mb: 512
+  min_free_disk_gb: 2.0
+  preferred_python: "python3"
+
+output:
+  aspect_ratio: "9:16"
+  width: 1080
+  height: 1920
+  fps: 30
+  preserve_source_fps_when_valid: true # Uses source FPS if 24-60 FPS, else normalizes to 30
+  container: "mp4"
+  video_codec: "libx264"
+  video_preset: "veryfast" # Best speed/memory balance on CPU
+  crf: 21
+  pixel_format: "yuv420p"
+  audio_codec: "aac"
+  audio_bitrate: "192k"
+  audio_sample_rate: 48000
+  default_min_duration: 20.0
+  default_max_duration: 45.0
+  hard_max_duration: 59.0
+  generate_preview: true
+  preview_width: 540
+  preview_height: 960
+  preview_crf: 28
+
+analysis:
+  scene_threshold: 0.28 # FFmpeg scdet / scene filter threshold (0.20-0.40)
+  min_scene_duration: 1.2
+  silence_noise_db: -35.0
+  silence_min_duration: 0.45
+  representative_frames_per_video: 5
+  duplicate_hash_threshold: 4
+
+transcription:
+  enabled: true
+  engine: "faster-whisper"
+  model_size: "tiny" # ~75MB disk, ~250MB RAM; overridable via VRS_WHISPER_MODEL
+  device: "auto" # Uses CUDA float16 when GPU available, otherwise CPU int8
+  compute_type: "auto" # float16 on CUDA, int8 on CPU
+  cpu_threads: 2
+  beam_size: 2
+  vad_filter: true
+  word_timestamps: true
+  language: null # Auto-detect; set "en" to force English
+
+tts:
+  enabled: false # Optional; disabled by default so movie/talking-head audio is preserved
+  only_when_no_speech_and_script_present: true
+  voice: "en-US-AndrewNeural"
+  rate: "+4%"
+  pitch: "+0Hz"
+
+captions:
+  enabled: true
+  format: "ass"
+  max_words_per_line: 4
+  max_chars_per_line: 26
+  safe_margin_left: 70
+  safe_margin_right: 70
+  safe_margin_bottom: 280 # Keeps clear of Reels/Shorts bottom UI & descriptions
+  safe_margin_top: 180
+  highlight_keywords: true
+  uppercase_emphasis: false
+
+quality_check:
+  expected_width: 1080
+  expected_height: 1920
+  min_duration_sec: 5.0
+  max_duration_sec: 60.0
+  max_black_segment_sec: 0.6
+  max_unintended_silence_sec: 3.5
+  max_peak_db: -0.1 # Prevent clipping
+  min_mean_db: -55.0
+  preview_frames_count: 5
+  auto_repair_attempts: 1
+
+batch:
+  skip_already_exported: true
+  state_file: "Export/Project_Files/batch_state.json"
+  job_log_csv: "Export/Project_Files/jobs_history.csv"
