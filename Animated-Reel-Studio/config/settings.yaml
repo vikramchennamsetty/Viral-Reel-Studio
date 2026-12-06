@@ -1,0 +1,75 @@
+# Animated-Reel-Studio Configuration (Isolated from Viral-Reel-Studio)
+
+studio:
+  name: "Animated-Reel-Studio"
+  version: "1.0.0"
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  aspect_ratio: "9:16"
+  target_min_duration_sec: 60.0
+  target_max_duration_sec: 90.0
+  target_words_min: 130
+  target_words_max: 190
+  default_scene_count_min: 8
+  default_scene_count_max: 12
+  codec: "h264"
+  crf: 21
+  preset: "veryfast"
+  audio_codec: "aac"
+  audio_bitrate: "192k"
+  sample_rate: 48000
+
+planner:
+  primary_provider: "ollama"
+  ollama_host: "http://localhost:11434"
+  ollama_model: "llama3.2:3b"
+  timeout_sec: 45
+  fallback_mode: "deterministic_template" # Never fakes AI attribution
+
+tts:
+  primary_provider: "piper"
+  default_voice: "en_US-lessac-medium"
+  model_path: "assets/voices/en_US-lessac-medium.onnx"
+  speaking_rate_wpm: 150
+  speed_scale: 0.98
+  allow_manual_upload: true
+
+audio:
+  target_lufs: -14.0
+  true_peak_db: -1.5
+  music_volume: 0.18
+  sfx_volume: 0.35
+  duck_music: true
+  fade_in_sec: 0.8
+  fade_out_sec: 1.5
+  limiter_limit: 0.94
+
+subtitles:
+  enabled: true
+  max_chars_per_line: 24
+  max_words_per_chunk: 4
+  safe_margin_bottom_px: 290
+  safe_margin_horizontal_px: 70
+  whisper_fallback_alignment: true
+  whisper_model: "tiny"
+
+remotion:
+  concurrency: 1 # Sequential low-memory rendering
+  gl: "auto" # "angle" on Windows, "swiftshader" on headless Linux/Colab CPU
+  timeout_ms: 180000
+  jpeg_quality: 85
+
+cloud:
+  drive_root_name: "AI-Animated-Reel-Studio-Cloud"
+  max_retries: 2
+
+quality_check:
+  min_duration_sec: 10.0 # Overridden to 60.0 for full reels, 12.0 for 15s smoke tests
+  max_duration_sec: 95.0
+  max_black_segment_sec: 0.8
+  max_peak_db: -0.1
+  min_mean_db: -55.0
+  preview_frames_count: 6

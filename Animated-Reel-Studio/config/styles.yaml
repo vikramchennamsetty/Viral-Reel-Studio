@@ -1,0 +1,52 @@
+# Visual Styles for Animated-Reel-Studio
+
+default_style: "CYBER_EXPLAINER"
+
+styles:
+  CYBER_EXPLAINER:
+    description: "Deep slate-navy backdrop, electric cyan and amber accents, crisp kinetic typography."
+    palette:
+      bg_primary: "#070B19"
+      bg_secondary: "#0F1B3D"
+      accent_primary: "#00E5FF"
+      accent_secondary: "#FFB300"
+      text_primary: "#F8FAFC"
+      text_muted: "#94A3B8"
+    font_family: "Inter, Segoe UI, DejaVu Sans, sans-serif"
+    three_theme: "tech_nodes"
+
+  COSMIC_SCIENCE:
+    description: "Deep space obsidian, nebula violet and starlight gold, orbital 3D planets."
+    palette:
+      bg_primary: "#04030D"
+      bg_secondary: "#190B33"
+      accent_primary: "#A855F7"
+      accent_secondary: "#38BDF8"
+      text_primary: "#F8FAFC"
+      text_muted: "#CBD5E1"
+    font_family: "Inter, Segoe UI, DejaVu Sans, sans-serif"
+    three_theme: "orbital_planet"
+
+  FINANCE_CLEAN:
+    description: "Editorial dark emerald & charcoal with sharp geometric charts and gold highlights."
+    palette:
+      bg_primary: "#081412"
+      bg_secondary: "#0F2924"
+      accent_primary: "#10B981"
+      accent_secondary: "#F59E0B"
+      text_primary: "#ECFDF5"
+      text_muted: "#A7F3D0"
+    font_family: "Inter, Segoe UI, DejaVu Sans, sans-serif"
+    three_theme: "data_pillars"
+
+  MYSTERY_NOIR:
+    description: "Atmospheric crimson-amber noir lighting, dramatic typography and drifting fog particles."
+    palette:
+      bg_primary: "#0A090C"
+      bg_secondary: "#1E141B"
+      accent_primary: "#F43F5E"
+      accent_secondary: "#FBBF24"
+      text_primary: "#F8FAFC"
+      text_muted: "#9CA3AF"
+    font_family: "Georgia, DejaVu Serif, serif"
+    three_theme: "monolith_orbit"

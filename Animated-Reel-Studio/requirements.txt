@@ -1,0 +1,22 @@
+# Core Python Dependencies for Animated-Reel-Studio
+# Prefer FFmpeg + Remotion for rendering; zero paid API dependencies.
+PyYAML>=6.0.1
+pydantic>=2.7.0
+jsonschema>=4.20.0
+psutil>=6.0.0
+numpy>=1.26.0
+scipy>=1.13.0
+Pillow>=10.4.0
+opencv-python-headless>=4.10.0
+
+# Local Offline TTS (Primary) & Optional Whisper Alignment
+piper-tts>=1.2.0
+faster-whisper>=1.1.0
+
+# Lightweight Web Control Panel
+fastapi>=0.115.0
+uvicorn>=0.32.0
+python-multipart>=0.0.9
+
+# Testing
+pytest>=8.0.0

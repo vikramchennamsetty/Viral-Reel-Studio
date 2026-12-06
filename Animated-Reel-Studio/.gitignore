@@ -1,0 +1,60 @@
+# Python & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Node & Remotion
+node_modules/
+web/node_modules/
+.remotion/
+web/.remotion/
+dist/
+web/dist/
+npm-debug.log*
+
+# Caches, temporary render files & Colab artifacts
+.cache/
+tmp/
+*.tmp
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+logs/*
+!logs/.gitkeep
+*.log
+
+# Large local voice models & auto-generated audio binaries (regenerated at setup)
+assets/voices/*.onnx
+assets/voices/*.onnx.json
+assets/music/*.wav
+assets/sfx/*.wav
+
+# Generated outputs & media binaries (keep folder structure via .gitkeep)
+*.mp4
+*.mov
+*.mkv
+output/*
+!output/.gitkeep
+!output/Final/
+output/Final/*
+!output/Final/.gitkeep
+!output/Projects/
+output/Projects/*
+!output/Projects/.gitkeep
+!output/Reports/
+output/Reports/*
+!output/Reports/.gitkeep
+!output/Preview/
+output/Preview/*
+!output/Preview/.gitkeep
+
+# Secrets & local environment files
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key

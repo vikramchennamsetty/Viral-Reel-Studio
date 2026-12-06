@@ -1,0 +1,30 @@
+{
+  "name": "animated-reel-studio-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hybrid 2D + procedural 3D Remotion composition engine for Animated-Reel-Studio",
+  "scripts": {
+    "build": "remotion bundle src/index.ts dist",
+    "studio": "remotion studio src/index.ts",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@react-three/fiber": "8.17.10",
+    "@remotion/bundler": "4.0.242",
+    "@remotion/cli": "4.0.242",
+    "@remotion/renderer": "4.0.242",
+    "@remotion/three": "4.0.242",
+    "gsap": "3.12.5",
+    "lucide-react": "0.468.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.242",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/three": "^0.170.0",
+    "typescript": "^5.7.2"
+  }
+}

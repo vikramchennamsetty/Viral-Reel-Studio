@@ -1,0 +1,104 @@
+{
+  "version": "1.0",
+  "assets": [
+    {
+      "filename": "music/futuristic_electronic.wav",
+      "kind": "music",
+      "mood": "futuristic_electronic",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "music/ambient_cinematic.wav",
+      "kind": "music",
+      "mood": "ambient_cinematic",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "music/upbeat_minimal.wav",
+      "kind": "music",
+      "mood": "upbeat_minimal",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "music/dark_suspense.wav",
+      "kind": "music",
+      "mood": "dark_suspense",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "music/curious_pulse.wav",
+      "kind": "music",
+      "mood": "curious_pulse",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "music/upbeat_ambient.wav",
+      "kind": "music",
+      "mood": "upbeat_ambient",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "sfx/whoosh.wav",
+      "kind": "sfx",
+      "cue": "whoosh",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "sfx/impact.wav",
+      "kind": "sfx",
+      "cue": "impact",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "sfx/riser.wav",
+      "kind": "sfx",
+      "cue": "riser",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "sfx/notification.wav",
+      "kind": "sfx",
+      "cue": "notification",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    },
+    {
+      "filename": "sfx/ambient_pulse.wav",
+      "kind": "sfx",
+      "cue": "ambient_pulse",
+      "source": "Animated-Reel-Studio procedural audio synthesizer",
+      "licence": "CC0-1.0",
+      "attribution_required": false,
+      "permitted_usage": "Commercial and non-commercial video production"
+    }
+  ]
+}
