@@ -225,14 +225,49 @@ def find_browser_executable(studio_root: str | Path | None = None) -> str | None
     return None
 
 
+def get_browser_version_args(system_name: str | None = None) -> list[str]:
+    """Return flags for querying browser --version safely on Linux/root vs Windows."""
+    sys_name = (system_name or platform.system()).lower()
+    if sys_name != "windows":
+        # Running Chrome/chrome-headless-shell as root (e.g. Google Colab) requires --no-sandbox even for --version.
+        return ["--no-sandbox", "--version"]
+    return ["--version"]
+
+
+def get_browser_headless_args(system_name: str | None = None) -> list[str]:
+    """Return headless probe flags aligned with Remotion's platform launch settings."""
+    sys_name = (system_name or platform.system()).lower()
+    if sys_name != "windows":
+        return [
+            "--headless",
+            "--no-sandbox",
+            "--disable-setuid-sandbox",
+            "--disable-gpu",
+            "--disable-dev-shm-usage",
+            "--no-zygote",
+            "--dump-dom",
+            "about:blank",
+        ]
+    # Keep existing Windows headless probe behavior unchanged.
+    return [
+        "--headless",
+        "--no-sandbox",
+        "--disable-gpu",
+        "--disable-dev-shm-usage",
+        "--dump-dom",
+        "about:blank",
+    ]
+
+
 def get_browser_version(browser_path: str | Path) -> str:
-    """Query browser version cleanly across Linux and Windows."""
+    """Query browser version cleanly across Linux (including root) and Windows."""
     bp = Path(browser_path)
     if not bp.exists() or is_snap_stub(bp):
         return "unavailable (missing or Snap stub)"
+    version_args = get_browser_version_args()
     try:
         proc = subprocess.run(
-            [str(bp), "--version"],
+            [str(bp), *version_args],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -244,6 +279,8 @@ def get_browser_version(browser_path: str | Path) -> str:
             return f"snap-stub-error: {combined}"
         if proc.returncode == 0 and proc.stdout.strip():
             return proc.stdout.strip().splitlines()[0]
+        if platform.system().lower() != "windows" and combined:
+            return f"version-check-error (rc={proc.returncode}): {combined[-300:]}"
     except Exception as exc:
         return f"version-check-error: {exc}"
 
@@ -266,15 +303,7 @@ def test_browser_headless(browser_path: str | Path, timeout: int = 20) -> tuple[
 
     try:
         proc = subprocess.run(
-            [
-                str(bp),
-                "--headless",
-                "--no-sandbox",
-                "--disable-gpu",
-                "--disable-dev-shm-usage",
-                "--dump-dom",
-                "about:blank",
-            ],
+            [str(bp), *get_browser_headless_args()],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -308,6 +337,7 @@ def diagnose_browser(browser_path: str | Path | None = None, studio_root: str | 
     """Gather complete pre-render browser and Remotion diagnostics."""
     resolved_str = str(browser_path) if browser_path else find_browser_executable(studio_root=studio_root)
     rem_ver = get_remotion_version(studio_root=studio_root)
+    launch_flags = get_browser_headless_args()
     if not resolved_str:
         return {
             "executable": None,
@@ -317,6 +347,7 @@ def diagnose_browser(browser_path: str | Path | None = None, studio_root: str | 
             "version": None,
             "headless_launch_ok": False,
             "headless_error": "No valid browser executable found.",
+            "launch_flags": launch_flags,
             "remotion_version": rem_ver,
         }
     p = Path(resolved_str)
@@ -333,6 +364,7 @@ def diagnose_browser(browser_path: str | Path | None = None, studio_root: str | 
         "version": ver,
         "headless_launch_ok": hl_ok,
         "headless_error": None if hl_ok else hl_msg,
+        "launch_flags": launch_flags,
         "remotion_version": rem_ver,
     }
 

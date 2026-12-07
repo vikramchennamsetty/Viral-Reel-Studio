@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import platform
 import shutil
 import subprocess
 from pathlib import Path
@@ -16,6 +17,7 @@ from app.common import (
     TEMP_DIR,
     diagnose_browser,
     find_browser_executable,
+    get_browser_headless_args,
     get_ffmpeg_bin,
     get_logger,
     load_settings,
@@ -24,6 +26,59 @@ from app.common import (
 )
 
 logger = get_logger("remotion_renderer")
+
+
+def get_remotion_chromium_launch_settings(gl_mode: str, system_name: str | None = None) -> dict[str, Any]:
+    """Return verified @remotion/renderer v4.0.242 launch settings aligned with diagnostics."""
+    sys_name = (system_name or platform.system()).lower()
+    if sys_name == "windows":
+        return {
+            "platform": "windows",
+            "chromiumOptions": {"gl": gl_mode},
+            "headless_probe_args": get_browser_headless_args("windows"),
+            "sandbox_disabled": False,
+        }
+    # Remotion's open-browser.js passes --no-sandbox, --disable-setuid-sandbox, --disable-dev-shm-usage,
+    # and --no-zygote natively when spawning Chromium via BrowserRunner; ChromiumOptions accepts gl/headless/enableMultiProcessOnLinux.
+    return {
+        "platform": sys_name,
+        "chromiumOptions": {
+            "gl": gl_mode,
+            "headless": True,
+            "enableMultiProcessOnLinux": True,
+        },
+        "remotion_builtin_linux_flags": [
+            "--no-sandbox",
+            "--disable-setuid-sandbox",
+            "--disable-dev-shm-usage",
+            "--no-zygote",
+        ],
+        "headless_probe_args": get_browser_headless_args(sys_name),
+        "sandbox_disabled": True,
+    }
+
+
+def build_remotion_render_command(
+    node_bin: str,
+    props_path: Path,
+    out_path: Path,
+    concurrency: int,
+    gl_mode: str,
+    crf: int,
+    browser: str,
+    studio_root: Path | None = None,
+) -> list[str]:
+    root = (studio_root or STUDIO_ROOT).resolve()
+    return [
+        node_bin,
+        str(root / "render.mjs"),
+        "--props", str(props_path),
+        "--out", str(out_path),
+        "--concurrency", str(concurrency),
+        "--gl", gl_mode,
+        "--crf", str(crf),
+        "--browser", browser,
+    ]
 
 
 def unique_output_path(folder: Path, base_stem: str, ext: str = ".mp4", overwrite: bool = False) -> Path:
@@ -108,17 +163,23 @@ def render_animated_reel(
     silent_mp4 = job_tmp / f"{project_id}_video_only.mp4"
     props_path.write_text(json.dumps(props, indent=2), encoding="utf-8")
 
-    cmd = [
-        node_bin,
-        str(STUDIO_ROOT / "render.mjs"),
-        "--props", str(props_path),
-        "--out", str(silent_mp4),
-        "--concurrency", str(concurrency),
-        "--gl", gl_mode,
-        "--crf", str(crf),
-        "--browser", browser,
-    ]
-    logger.info("Starting Remotion render (project=%s, gl=%s, concurrency=%d)", project_id, gl_mode, concurrency)
+    launch_settings = get_remotion_chromium_launch_settings(gl_mode)
+    cmd = build_remotion_render_command(
+        node_bin=node_bin,
+        props_path=props_path,
+        out_path=silent_mp4,
+        concurrency=concurrency,
+        gl_mode=gl_mode,
+        crf=crf,
+        browser=browser,
+    )
+    logger.info(
+        "Starting Remotion render (project=%s, gl=%s, concurrency=%d, chromiumOptions=%s)",
+        project_id,
+        gl_mode,
+        concurrency,
+        launch_settings["chromiumOptions"],
+    )
     proc = subprocess.Popen(
         cmd,
         cwd=str(STUDIO_ROOT),
@@ -143,6 +204,10 @@ def render_animated_reel(
             "ok": False,
             "error": combined_log[-2000:],
             "remotion_stdout": combined_log[-1500:],
+            "gl_mode": gl_mode,
+            "browser": browser,
+            "browser_diagnostics": diag,
+            "launch_settings": launch_settings,
         }
 
     # Mux Remotion H.264 video with FFmpeg-mixed audio (AAC 192k 48kHz)
@@ -175,5 +240,6 @@ def render_animated_reel(
         "gl_mode": gl_mode,
         "browser": browser,
         "browser_diagnostics": diag,
+        "launch_settings": launch_settings,
         "remotion_log": combined_log[-1000:],
     }

@@ -250,3 +250,197 @@ def test_retry_failed_drive_job_without_duplicate(tmp_path):
     assert updated["status"] == "pending"
     assert updated["retry_count"] == 0
     assert updated["error"] is None
+
+
+def test_python_and_node_root_version_probe_and_platform_settings(tmp_path, monkeypatch):
+    import shutil
+
+    from app.common import (
+        get_browser_headless_args,
+        get_browser_version,
+        get_browser_version_args,
+    )
+    from app.renderer.remotion_renderer import get_remotion_chromium_launch_settings
+
+    # Python helpers: Linux disables sandbox for root compatibility; Windows preserves existing behavior
+    assert get_browser_version_args("Linux") == ["--no-sandbox", "--version"]
+    assert get_browser_version_args("Windows") == ["--version"]
+
+    linux_hl = get_browser_headless_args("Linux")
+    assert "--no-sandbox" in linux_hl
+    assert "--disable-setuid-sandbox" in linux_hl
+    assert "--disable-dev-shm-usage" in linux_hl
+    assert "--no-zygote" in linux_hl
+
+    win_hl = get_browser_headless_args("Windows")
+    assert "--disable-setuid-sandbox" not in win_hl
+    assert "--no-zygote" not in win_hl
+    assert win_hl == [
+        "--headless",
+        "--no-sandbox",
+        "--disable-gpu",
+        "--disable-dev-shm-usage",
+        "--dump-dom",
+        "about:blank",
+    ]
+
+    linux_cfg = get_remotion_chromium_launch_settings("swiftshader", "Linux")
+    assert linux_cfg["sandbox_disabled"] is True
+    assert linux_cfg["chromiumOptions"] == {
+        "gl": "swiftshader",
+        "headless": True,
+        "enableMultiProcessOnLinux": True,
+    }
+    assert "args" not in linux_cfg["chromiumOptions"]
+    assert "--no-sandbox" in linux_cfg["remotion_builtin_linux_flags"]
+
+    win_cfg = get_remotion_chromium_launch_settings("swiftshader", "Windows")
+    assert win_cfg["sandbox_disabled"] is False
+    assert win_cfg["chromiumOptions"] == {"gl": "swiftshader"}
+
+    # Verify installed Remotion v4 open-browser implementation matches these exact API contracts
+    open_browser_js = STUDIO_ROOT / "node_modules" / "@remotion" / "renderer" / "dist" / "open-browser.js"
+    open_browser_dts = STUDIO_ROOT / "node_modules" / "@remotion" / "renderer" / "dist" / "open-browser.d.ts"
+    if open_browser_js.exists() and open_browser_dts.exists():
+        js_txt = open_browser_js.read_text(encoding="utf-8")
+        dts_txt = open_browser_dts.read_text(encoding="utf-8")
+        assert "'--no-sandbox'" in js_txt
+        assert "'--disable-setuid-sandbox'" in js_txt
+        assert "args?:" not in dts_txt and "args:" not in dts_txt
+
+    # Verify get_browser_version passes --no-sandbox on Linux and fails cleanly with diagnostics on error
+    fake_bin = tmp_path / "chrome-headless-shell"
+    fake_bin.write_bytes(b"\x7fELF" + b"\x00" * 70000)
+
+    seen_cmds: list[list[str]] = []
+
+    class _FakeProc:
+        def __init__(self, rc=0, stdout="", stderr=""):
+            self.returncode = rc
+            self.stdout = stdout
+            self.stderr = stderr
+
+    def _fake_linux_ok(cmd, **kwargs):
+        seen_cmds.append(list(cmd))
+        return _FakeProc(0, "Google Chrome for Testing 134.0.6998.35\n", "")
+
+    real_subprocess_run = subprocess.run
+    monkeypatch.setattr("app.common.platform.system", lambda: "Linux")
+    monkeypatch.setattr("app.common.subprocess.run", _fake_linux_ok)
+    assert get_browser_version(fake_bin) == "Google Chrome for Testing 134.0.6998.35"
+    assert seen_cmds[-1] == [str(fake_bin), "--no-sandbox", "--version"]
+
+    def _fake_linux_fail(cmd, **kwargs):
+        return _FakeProc(1, "", "Running as root without --no-sandbox is not supported.")
+
+    monkeypatch.setattr("app.common.subprocess.run", _fake_linux_fail)
+    err_ver = get_browser_version(fake_bin)
+    assert err_ver.startswith("version-check-error (rc=1):")
+    assert "Running as root" in err_ver
+    monkeypatch.undo()
+
+    # Node render.mjs verification (importable without launching main())
+    node_bin = shutil.which("node")
+    assert node_bin, "Node.js must be installed to test render.mjs"
+    render_mjs_url = (STUDIO_ROOT / "render.mjs").as_uri()
+    fake_bin_json = json.dumps(str(fake_bin))
+    node_script = f"""
+import assert from "node:assert/strict";
+import {{ assertUsableBrowser, buildChromiumOptions, getBrowserVersionArgs }} from {json.dumps(render_mjs_url)};
+
+assert.deepEqual(getBrowserVersionArgs("linux"), ["--no-sandbox", "--version"]);
+assert.deepEqual(getBrowserVersionArgs("win32"), ["--version"]);
+
+assert.deepEqual(buildChromiumOptions("swiftshader", "linux"), {{
+  gl: "swiftshader",
+  headless: true,
+  enableMultiProcessOnLinux: true,
+}});
+assert.deepEqual(buildChromiumOptions("swiftshader", "win32"), {{ gl: "swiftshader" }});
+
+let capturedArgs = null;
+const ver = assertUsableBrowser({fake_bin_json}, {{
+  platform: "linux",
+  execFileSyncFn: (_bin, args) => {{
+    capturedArgs = args;
+    if (!args.includes("--no-sandbox")) {{
+      const err = new Error("Command failed");
+      err.stderr = "Running as root without --no-sandbox is not supported.";
+      throw err;
+    }}
+    return "Google Chrome for Testing 134.0.6998.35\\n";
+  }},
+}});
+assert.deepEqual(capturedArgs, ["--no-sandbox", "--version"]);
+assert.match(ver, /134\\.0\\.6998\\.35/);
+
+assert.throws(
+  () => assertUsableBrowser({fake_bin_json}, {{
+    platform: "linux",
+    execFileSyncFn: () => {{
+      const err = new Error("Command failed");
+      err.stderr = "Running as root without --no-sandbox is not supported.";
+      throw err;
+    }},
+  }}),
+  /Running as root without --no-sandbox is not supported/,
+);
+
+assert.equal(assertUsableBrowser({fake_bin_json}, {{ platform: "win32" }}), "windows-skip-version-probe");
+console.log("NODE_RENDER_CHECKS_OK");
+"""
+    proc = real_subprocess_run([node_bin, "--input-type=module", "-e", node_script], capture_output=True, text=True, check=True)
+    assert "NODE_RENDER_CHECKS_OK" in proc.stdout
+
+
+def test_render_failure_returns_actionable_browser_diagnostics(tmp_path, monkeypatch):
+    fake_bin = tmp_path / "chrome.exe"
+    fake_bin.write_bytes(b"MZ" + b"\x00" * 70000)
+    dummy_wav = tmp_path / "voice.wav"
+    dummy_wav.write_bytes(b"RIFF")
+
+    monkeypatch.setattr("app.renderer.remotion_renderer.shutil.which", lambda name: "node")
+    monkeypatch.setattr(
+        "app.renderer.remotion_renderer.diagnose_browser",
+        lambda *_args, **_kwargs: {
+            "executable": str(fake_bin),
+            "exists": True,
+            "is_executable": True,
+            "is_snap_stub": False,
+            "version": "134.0.6998.35",
+            "headless_launch_ok": True,
+            "headless_error": None,
+            "launch_flags": ["--headless", "--no-sandbox"],
+            "remotion_version": "4.0.242",
+        },
+    )
+
+    class _FakePopen:
+        def __init__(self, *args, **kwargs):
+            import io
+            self.stdout = io.StringIO("Simulated Remotion failure\nRunning as root without --no-sandbox\n")
+
+        def wait(self, timeout=None):
+            return 1
+
+    monkeypatch.setattr("app.renderer.remotion_renderer.subprocess.Popen", _FakePopen)
+    res = render_animated_reel(
+        project_id="diag_failure_test",
+        storyboard={
+            "topic": "Test",
+            "category": "Technology and AI",
+            "style": "CYBER_EXPLAINER",
+            "hook": "Hook",
+            "ending_cta": "CTA",
+            "estimated_duration_sec": 5,
+            "scenes": [],
+        },
+        subtitles_info={"cues": []},
+        mixed_wav=dummy_wav,
+        browser_executable=str(fake_bin),
+    )
+    assert res["ok"] is False
+    assert "Running as root" in res["error"]
+    assert res["browser_diagnostics"]["executable"] == str(fake_bin)
+    assert res["browser_diagnostics"]["headless_launch_ok"] is True
+    assert "launch_settings" in res
