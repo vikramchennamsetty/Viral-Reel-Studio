@@ -398,6 +398,8 @@ def generate_plan_and_storyboard(
         if not ollama_used:
             short_smoke = target_duration_sec <= 25.0
             hook, cta, beats = _deterministic_beats_for_topic(topic, resolved_cat, short_smoke_mode=short_smoke)
+            if target_duration_sec <= 12.0:
+                beats = [beats[0], beats[1], beats[-1]]
 
     scene_drafts = _build_scene_drafts_from_beats(topic, resolved_cat, resolved_style, resolved_mood, beats)
     scenes = _assign_scene_timings(scene_drafts, wpm=wpm, target_total_sec=target_duration_sec)

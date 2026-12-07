@@ -98,20 +98,50 @@ def get_ffprobe_bin() -> str:
 
 
 def is_snap_stub(browser_path: Path) -> bool:
-    """Detect Ubuntu Snap wrapper scripts such as /usr/bin/chromium-browser."""
+    """Detect Ubuntu Snap wrapper scripts/symlinks such as /usr/bin/chromium-browser."""
     try:
         if not browser_path.exists() or not browser_path.is_file():
             return False
-        if browser_path.stat().st_size > 16384:
-            return False
-        snippet = browser_path.read_text(encoding="utf-8", errors="ignore").lower()
-        return (
-            "requires the chromium snap" in snippet
-            or "snap install chromium" in snippet
-            or "/snap/bin/chromium" in snippet
-        )
+        resolved_str = str(browser_path.resolve()).lower()
+        if resolved_str.endswith("/snap") or "/snap/" in resolved_str or "chromium-browser" in browser_path.name.lower():
+            # Treat /usr/bin/chromium-browser or snap-linked binaries as Snap stubs unless proven real
+            if browser_path.stat().st_size <= 65536:
+                snippet = browser_path.read_text(encoding="utf-8", errors="ignore").lower()
+                if (
+                    "requires the chromium snap" in snippet
+                    or "snap install chromium" in snippet
+                    or "/snap/bin/chromium" in snippet
+                    or "snap" in resolved_str
+                ):
+                    return True
+            if resolved_str.endswith("/snap") or "/snap/" in resolved_str:
+                return True
+        if browser_path.stat().st_size <= 65536:
+            snippet = browser_path.read_text(encoding="utf-8", errors="ignore").lower()
+            if (
+                "requires the chromium snap" in snippet
+                or "snap install chromium" in snippet
+                or "/snap/bin/chromium" in snippet
+            ):
+                return True
+        # Probe --version on POSIX to catch compiled Snap wrapper binaries
+        if platform.system().lower() != "windows":
+            proc = subprocess.run(
+                [str(browser_path), "--version"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=8,
+            )
+            out = (proc.stdout + "\n" + proc.stderr).lower()
+            if "requires the chromium snap" in out or "snap install chromium" in out:
+                return True
     except OSError:
         return False
+    except Exception:
+        return False
+    return False
 
 
 def find_remotion_downloaded_browser(studio_root: Path | None = None) -> Path | None:
@@ -173,6 +203,7 @@ def find_browser_executable(studio_root: Path | None = None) -> str | None:
             ]
         )
     else:
+        # Never auto-select /usr/bin/chromium-browser (commonly an Ubuntu Snap stub in Colab)
         candidates.extend(
             [
                 "/usr/bin/google-chrome",
@@ -180,8 +211,6 @@ def find_browser_executable(studio_root: Path | None = None) -> str | None:
                 "/usr/bin/chromium",
             ]
         )
-        # Check /usr/bin/chromium-browser last and only if NOT a Snap stub
-        candidates.append(shutil.which("chromium-browser") or "/usr/bin/chromium-browser")
 
     for cand in candidates:
         if not cand:
@@ -248,8 +277,10 @@ def test_browser_headless(browser_path: Path, timeout: int = 20) -> tuple[bool, 
             timeout=timeout,
         )
         out_all = (proc.stdout + "\n" + proc.stderr).strip()
-        if "requires the chromium snap" in out_all.lower():
+        if "requires the chromium snap" in out_all.lower() or "snap install chromium" in out_all.lower():
             return False, out_all
+        if proc.returncode == 0 and "<html" in proc.stdout.lower():
+            return True, "headless_launch_ok"
         if proc.returncode == 0:
             return True, "headless_launch_ok"
         return False, f"Exit code {proc.returncode}: {out_all[-400:]}"

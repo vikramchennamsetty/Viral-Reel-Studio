@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,13 +14,36 @@ function parseArgs(argv) {
   return args;
 }
 
+function assertUsableBrowser(browserPath) {
+  if (!browserPath || !fs.existsSync(browserPath)) {
+    throw new Error(`Browser executable missing: ${browserPath}`);
+  }
+  const stat = fs.statSync(browserPath);
+  if (stat.size <= 65536) {
+    const txt = fs.readFileSync(browserPath, "utf-8").toLowerCase();
+    if (txt.includes("requires the chromium snap") || txt.includes("snap install chromium")) {
+      throw new Error(`Refusing Ubuntu Snap stub browser: ${browserPath}`);
+    }
+  }
+  if (process.platform !== "win32") {
+    try {
+      const out = execFileSync(browserPath, ["--version"], { encoding: "utf-8", timeout: 8000 });
+      if (out.toLowerCase().includes("requires the chromium snap")) {
+        throw new Error(`Refusing Snap stub browser on --version: ${browserPath}`);
+      }
+    } catch (err) {
+      throw new Error(`Browser --version check failed for ${browserPath}: ${err.stderr || err.message}`);
+    }
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   const propsPath = path.resolve(args.props);
   const outPath = path.resolve(args.out);
   const concurrency = Math.max(1, Number(args.concurrency || 1));
-  const gl = args.gl || (process.platform === "win32" ? "angle" : "swiftshader");
-  const browserExecutable = args.browser || undefined;
+  const gl = args.gl || "swiftshader";
+  const browserExecutable = args.browser || process.env.ARS_BROWSER_EXECUTABLE || undefined;
   const crf = Number(args.crf || 21);
 
   const inputProps = JSON.parse(fs.readFileSync(propsPath, "utf-8"));
@@ -33,6 +57,7 @@ async function main() {
     logLevel: "info",
   });
   const resolvedBrowser = "path" in browserStatus ? browserStatus.path : browserExecutable;
+  assertUsableBrowser(resolvedBrowser);
   console.log(`[remotion] Version=${remotionPkg.version} BrowserType=${browserStatus.type} Executable=${resolvedBrowser}`);
 
   console.log(`[remotion] Bundling entry=${entryPoint}`);

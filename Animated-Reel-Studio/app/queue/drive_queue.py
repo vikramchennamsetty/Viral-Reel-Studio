@@ -150,11 +150,15 @@ def submit_job(
     target_duration_sec: float = 70.0,
 ) -> dict[str, Any]:
     """Create a pending JSON job in Drive INBOX/_jobs/ with duplicate protection."""
+    clean_topic = (topic or "").strip()
+    if not clean_topic or not re.search(r"[A-Za-z0-9]", clean_topic):
+        raise ValueError("Topic must be non-empty and contain alphanumeric characters.")
+
     dirs = ensure_animated_drive_structure(drive_root)
     reg = _load_registry(drive_root)
     fp = compute_job_fingerprint(
         {
-            "topic": topic,
+            "topic": clean_topic,
             "custom_script": custom_script,
             "category": category,
             "style": style,
@@ -167,7 +171,7 @@ def submit_job(
     if existing and existing.get("status") in ({"pending", "completed", "failed"} | ACTIVE_IN_FLIGHT_STATES):
         return {"created": False, "duplicate": True, "existing": existing}
 
-    slug = re.sub(r"[^A-Za-z0-9_-]+", "_", topic)[:28].strip("_") or "animated_reel"
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "_", clean_topic)[:28].strip("_") or "animated_reel"
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S")
     job_id = f"{slug}_{stamp}_{fp[:6]}"
     job_data = {
@@ -178,7 +182,7 @@ def submit_job(
         "updated_at": _utc_now(),
         "retry_count": 0,
         "max_retries": 2,
-        "topic": topic,
+        "topic": clean_topic,
         "custom_script": custom_script,
         "category": category,
         "style": style,
@@ -209,6 +213,9 @@ def discover_inbox_topic_files(drive_root: Path, wait_sec: float = 1.0) -> list[
                 continue
             lines = text.splitlines()
             topic = lines[0].lstrip("# ").strip()
+            if not topic or not re.search(r"[A-Za-z0-9]", topic):
+                logger.warning("Skipping INBOX text file without valid topic heading: %s", p.name)
+                continue
             script = "\n".join(lines[1:]).strip() or None
             res = submit_job(drive_root, topic=topic, custom_script=script)
             if res.get("created"):
