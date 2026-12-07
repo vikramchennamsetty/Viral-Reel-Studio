@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -13,6 +14,7 @@ from app.common import (
     OUTPUT_DIR,
     STUDIO_ROOT,
     TEMP_DIR,
+    diagnose_browser,
     find_browser_executable,
     get_ffmpeg_bin,
     get_logger,
@@ -45,6 +47,7 @@ def render_animated_reel(
     mixed_wav: Path,
     output_dir: Path | None = None,
     overwrite: bool = False,
+    browser_executable: str | None = None,
 ) -> dict[str, Any]:
     """Render 1080x1920 Remotion composition and mux normalized/ducked/SFX FFmpeg audio."""
     settings = load_settings()
@@ -57,9 +60,31 @@ def render_animated_reel(
     if not (STUDIO_ROOT / "node_modules").exists():
         return {"ok": False, "error": f"Node dependencies missing in {STUDIO_ROOT / 'node_modules'}. Run npm install."}
 
-    browser = find_browser_executable()
-    if not browser:
-        return {"ok": False, "error": "No Chrome/Chromium/Edge browser found for Remotion rendering."}
+    explicit_env = os.environ.get("ARS_BROWSER_EXECUTABLE")
+    target_browser = browser_executable or find_browser_executable()
+    if not target_browser:
+        detail = (
+            f"Explicit ARS_BROWSER_EXECUTABLE='{explicit_env}' is missing, non-executable, or an Ubuntu Snap stub."
+            if explicit_env
+            else "No usable Chrome/Chromium/Chrome-Headless-Shell browser found. Run scripts/install_remotion_browser.py."
+        )
+        logger.error(detail)
+        return {"ok": False, "error": detail}
+
+    diag = diagnose_browser(target_browser)
+    logger.info(
+        "Pre-render diagnostics | remotion=%s | browser=%s | exists=%s | version=%s | headless_ok=%s",
+        diag["remotion_version"],
+        diag["executable"],
+        diag["exists"],
+        diag["version"],
+        diag["headless_launch_ok"],
+    )
+    if not diag["exists"] or diag["is_snap_stub"] or not diag["headless_launch_ok"]:
+        err = f"Browser failed pre-render headless verification: {diag}"
+        logger.error(err)
+        return {"ok": False, "error": err, "browser_diagnostics": diag}
+    browser = str(diag["executable"])
 
     gl_mode = resolve_remotion_gl(str(rem_cfg.get("gl", "auto")))
     concurrency = int(rem_cfg.get("concurrency", 1))
@@ -149,5 +174,6 @@ def render_animated_reel(
         "props_path": str(props_path),
         "gl_mode": gl_mode,
         "browser": browser,
+        "browser_diagnostics": diag,
         "remotion_log": combined_log[-1000:],
     }

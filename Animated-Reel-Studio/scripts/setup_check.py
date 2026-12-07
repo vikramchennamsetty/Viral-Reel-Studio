@@ -12,7 +12,7 @@ sys.path.insert(0, str(STUDIO_ROOT))
 
 from app.audio.assets_manifest import ensure_default_audio_assets  # noqa: E402
 from app.audio.tts import resolve_voice_model_path  # noqa: E402
-from app.common import check_system_resources  # noqa: E402
+from app.common import check_system_resources, diagnose_browser  # noqa: E402
 
 
 def verify_studio() -> dict:
@@ -29,12 +29,23 @@ def verify_studio() -> dict:
 
     voice_path = resolve_voice_model_path()
     node_modules_ok = (STUDIO_ROOT / "node_modules" / "remotion").exists()
-    ready = bool(sys_info["ffmpeg"] and sys_info["ffprobe"] and sys_info["node"] and sys_info["browser"] and node_modules_ok and pkgs["piper"]["ok"])
+    browser_diag = diagnose_browser(studio_root=STUDIO_ROOT)
+    ready = bool(
+        sys_info["ffmpeg"]
+        and sys_info["ffprobe"]
+        and sys_info["node"]
+        and node_modules_ok
+        and pkgs["piper"]["ok"]
+        and browser_diag["exists"]
+        and not browser_diag["is_snap_stub"]
+        and browser_diag["headless_launch_ok"]
+    )
 
     return {
         "status": "READY" if ready else "PARTIAL",
         "system": sys_info,
         "node_modules_ready": node_modules_ok,
+        "browser_diagnostics": browser_diag,
         "piper_voice_model": {"path": str(voice_path), "exists": voice_path.exists()},
         "python_packages": pkgs,
     }

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
-import { renderMedia, selectComposition } from "@remotion/renderer";
+import { ensureBrowser, renderMedia, selectComposition } from "@remotion/renderer";
 
 function parseArgs(argv) {
   const args = {};
@@ -27,6 +27,14 @@ async function main() {
   const entryPoint = path.resolve(__dirname, "web/src/index.ts");
   const publicDir = path.resolve(__dirname, "web/public");
 
+  const remotionPkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, "node_modules/remotion/package.json"), "utf-8"));
+  const browserStatus = await ensureBrowser({
+    browserExecutable: browserExecutable || null,
+    logLevel: "info",
+  });
+  const resolvedBrowser = "path" in browserStatus ? browserStatus.path : browserExecutable;
+  console.log(`[remotion] Version=${remotionPkg.version} BrowserType=${browserStatus.type} Executable=${resolvedBrowser}`);
+
   console.log(`[remotion] Bundling entry=${entryPoint}`);
   const bundleLocation = await bundle({
     entryPoint,
@@ -38,7 +46,7 @@ async function main() {
     serveUrl: bundleLocation,
     id: "AnimatedReel",
     inputProps,
-    browserExecutable,
+    browserExecutable: resolvedBrowser,
     chromiumOptions: { gl },
   });
 
@@ -55,7 +63,7 @@ async function main() {
     outputLocation: outPath,
     inputProps,
     concurrency,
-    browserExecutable,
+    browserExecutable: resolvedBrowser,
     chromiumOptions: { gl },
     timeoutInMilliseconds: 180000,
     onProgress: ({ progress }) => {

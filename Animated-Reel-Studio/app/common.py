@@ -97,16 +97,69 @@ def get_ffprobe_bin() -> str:
     return found
 
 
-def find_browser_executable() -> str | None:
-    """Locate Chrome/Chromium/Edge on Windows or Linux/Colab for Remotion headless rendering."""
-    env_b = os.environ.get("ARS_BROWSER_EXECUTABLE")
-    if env_b and Path(env_b).exists():
-        return env_b
+def is_snap_stub(browser_path: Path) -> bool:
+    """Detect Ubuntu Snap wrapper scripts such as /usr/bin/chromium-browser."""
+    try:
+        if not browser_path.exists() or not browser_path.is_file():
+            return False
+        if browser_path.stat().st_size > 16384:
+            return False
+        snippet = browser_path.read_text(encoding="utf-8", errors="ignore").lower()
+        return (
+            "requires the chromium snap" in snippet
+            or "snap install chromium" in snippet
+            or "/snap/bin/chromium" in snippet
+        )
+    except OSError:
+        return False
 
-    candidates = [
+
+def find_remotion_downloaded_browser(studio_root: Path | None = None) -> Path | None:
+    """Locate Remotion-managed chrome-headless-shell inside node_modules/.remotion."""
+    root = (studio_root or STUDIO_ROOT).resolve()
+    remotion_cache = root / "node_modules" / ".remotion"
+    if not remotion_cache.exists():
+        return None
+    target_names = (
+        {"chrome-headless-shell.exe", "chrome.exe"}
+        if platform.system().lower() == "windows"
+        else {"chrome-headless-shell", "chrome", "headless_shell"}
+    )
+    for cand in sorted(remotion_cache.rglob("*")):
+        if cand.is_file() and cand.name in target_names:
+            if platform.system().lower() == "windows" or os.access(cand, os.X_OK):
+                return cand
+    return None
+
+
+def _is_usable_browser_file(path: Path) -> bool:
+    if not path.exists() or not path.is_file():
+        return False
+    if is_snap_stub(path):
+        return False
+    if platform.system().lower() != "windows" and not os.access(path, os.X_OK):
+        return False
+    return True
+
+
+def find_browser_executable(studio_root: Path | None = None) -> str | None:
+    """Locate a real Chrome/Chromium/Chrome-Headless-Shell executable, rejecting Snap stubs."""
+    env_b = os.environ.get("ARS_BROWSER_EXECUTABLE")
+    if env_b:
+        p = Path(env_b)
+        if _is_usable_browser_file(p):
+            return str(p)
+        # Explicit override was invalid or a Snap stub; do not silently accept it
+        return None
+
+    remotion_browser = find_remotion_downloaded_browser(studio_root=studio_root)
+    if remotion_browser and _is_usable_browser_file(remotion_browser):
+        return str(remotion_browser)
+
+    candidates: list[str | None] = [
         shutil.which("google-chrome"),
+        shutil.which("google-chrome-stable"),
         shutil.which("chromium"),
-        shutil.which("chromium-browser"),
         shutil.which("chrome"),
         shutil.which("msedge"),
     ]
@@ -123,14 +176,129 @@ def find_browser_executable() -> str | None:
         candidates.extend(
             [
                 "/usr/bin/google-chrome",
+                "/usr/bin/google-chrome-stable",
                 "/usr/bin/chromium",
-                "/usr/bin/chromium-browser",
             ]
         )
+        # Check /usr/bin/chromium-browser last and only if NOT a Snap stub
+        candidates.append(shutil.which("chromium-browser") or "/usr/bin/chromium-browser")
+
     for cand in candidates:
-        if cand and Path(cand).exists():
-            return str(Path(cand))
+        if not cand:
+            continue
+        p = Path(cand)
+        if _is_usable_browser_file(p):
+            return str(p)
     return None
+
+
+def get_browser_version(browser_path: Path) -> str:
+    """Query browser version cleanly across Linux and Windows."""
+    if not browser_path.exists() or is_snap_stub(browser_path):
+        return "unavailable (missing or Snap stub)"
+    try:
+        proc = subprocess.run(
+            [str(browser_path), "--version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+        combined = (proc.stdout + "\n" + proc.stderr).strip()
+        if "snap" in combined.lower():
+            return f"snap-stub-error: {combined}"
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout.strip().splitlines()[0]
+    except Exception as exc:
+        return f"version-check-error: {exc}"
+
+    # Windows GUI chrome.exe prints empty stdout for --version; inspect sibling version folder
+    if platform.system().lower() == "windows":
+        for child in sorted(browser_path.parent.iterdir(), reverse=True):
+            if child.is_dir() and child.name[0].isdigit() and "." in child.name:
+                return f"Chrome/Edge {child.name}"
+    return "unknown"
+
+
+def test_browser_headless(browser_path: Path, timeout: int = 20) -> tuple[bool, str]:
+    """Verify the browser binary can actually launch in headless mode."""
+    if not browser_path.exists() or not browser_path.is_file():
+        return False, f"Browser executable does not exist: {browser_path}"
+    if is_snap_stub(browser_path):
+        return False, f"Browser path is an unusable Ubuntu Snap stub: {browser_path}"
+    if platform.system().lower() != "windows" and not os.access(browser_path, os.X_OK):
+        return False, f"Browser executable lacks execute permission: {browser_path}"
+
+    try:
+        proc = subprocess.run(
+            [
+                str(browser_path),
+                "--headless",
+                "--no-sandbox",
+                "--disable-gpu",
+                "--disable-dev-shm-usage",
+                "--dump-dom",
+                "about:blank",
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+        out_all = (proc.stdout + "\n" + proc.stderr).strip()
+        if "requires the chromium snap" in out_all.lower():
+            return False, out_all
+        if proc.returncode == 0:
+            return True, "headless_launch_ok"
+        return False, f"Exit code {proc.returncode}: {out_all[-400:]}"
+    except Exception as exc:
+        return False, str(exc)
+
+
+def get_remotion_version(studio_root: Path | None = None) -> str:
+    root = (studio_root or STUDIO_ROOT).resolve()
+    pkg = root / "node_modules" / "remotion" / "package.json"
+    if pkg.exists():
+        try:
+            return str(json.loads(pkg.read_text(encoding="utf-8")).get("version", "unknown"))
+        except Exception:
+            return "unknown"
+    return "not_installed"
+
+
+def diagnose_browser(browser_path: str | Path | None = None, studio_root: Path | None = None) -> dict[str, Any]:
+    """Gather complete pre-render browser and Remotion diagnostics."""
+    resolved_str = str(browser_path) if browser_path else find_browser_executable(studio_root=studio_root)
+    rem_ver = get_remotion_version(studio_root=studio_root)
+    if not resolved_str:
+        return {
+            "executable": None,
+            "exists": False,
+            "is_executable": False,
+            "is_snap_stub": False,
+            "version": None,
+            "headless_launch_ok": False,
+            "headless_error": "No valid browser executable found.",
+            "remotion_version": rem_ver,
+        }
+    p = Path(resolved_str)
+    exists = p.exists() and p.is_file()
+    is_exec = exists and (platform.system().lower() == "windows" or os.access(p, os.X_OK))
+    snap = is_snap_stub(p) if exists else False
+    ver = get_browser_version(p) if exists else None
+    hl_ok, hl_msg = test_browser_headless(p) if exists else (False, "Executable missing")
+    return {
+        "executable": str(p),
+        "exists": exists,
+        "is_executable": is_exec,
+        "is_snap_stub": snap,
+        "version": ver,
+        "headless_launch_ok": hl_ok,
+        "headless_error": None if hl_ok else hl_msg,
+        "remotion_version": rem_ver,
+    }
 
 
 def resolve_remotion_gl(configured_gl: str = "auto") -> str:
