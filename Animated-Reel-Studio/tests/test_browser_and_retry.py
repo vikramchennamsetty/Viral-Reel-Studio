@@ -102,17 +102,84 @@ def test_browser_detection_and_missing_browser_fail_fast(tmp_path, monkeypatch):
 
 
 def test_explicit_remotion_browser_path_detection(tmp_path, monkeypatch):
+    from app.common import (
+        diagnose_browser,
+        find_remotion_downloaded_browser,
+        get_browser_version,
+        get_remotion_version,
+        is_snap_stub,
+        test_browser_headless,
+    )
+
     fake_studio = tmp_path / "studio"
     exe_name = "chrome-headless-shell.exe" if sys.platform.startswith("win") else "chrome-headless-shell"
-    fake_bin = fake_studio / "node_modules" / ".remotion" / "chrome-headless-shell" / "win64" / exe_name
+    fake_bin = (
+        fake_studio
+        / "node_modules"
+        / ".remotion"
+        / "chrome-headless-shell"
+        / "linux64"
+        / "chrome-headless-shell-linux64"
+        / exe_name
+    )
     fake_bin.parent.mkdir(parents=True, exist_ok=True)
     fake_bin.write_bytes(b"MZ_FAKE_EXECUTABLE" + b"\x00" * 20480)
     if not sys.platform.startswith("win"):
         os.chmod(fake_bin, 0o755)
 
+    # Also provide a Remotion package.json so get_remotion_version works for both str and Path
+    remotion_pkg = fake_studio / "node_modules" / "remotion" / "package.json"
+    remotion_pkg.parent.mkdir(parents=True, exist_ok=True)
+    remotion_pkg.write_text('{"version": "4.0.0"}', encoding="utf-8")
+
     monkeypatch.delenv("ARS_BROWSER_EXECUTABLE", raising=False)
-    found = find_browser_executable(studio_root=fake_studio)
-    assert found == str(fake_bin)
+
+    # Verify both Path and str inputs work across all browser/version helpers
+    assert find_remotion_downloaded_browser(fake_studio) == fake_bin
+    assert find_remotion_downloaded_browser(str(fake_studio)) == fake_bin
+    assert find_browser_executable(studio_root=fake_studio) == str(fake_bin)
+    assert find_browser_executable(studio_root=str(fake_studio)) == str(fake_bin)
+    assert get_remotion_version(fake_studio) == "4.0.0"
+    assert get_remotion_version(str(fake_studio)) == "4.0.0"
+    assert is_snap_stub(fake_bin) is False
+    assert is_snap_stub(str(fake_bin)) is False
+
+    # Check headless/version/diagnose with fake subprocess response for both str and Path
+    class _FakeCompleted:
+        def __init__(self, returncode=0, stdout="", stderr=""):
+            self.returncode = returncode
+            self.stdout = stdout
+            self.stderr = stderr
+
+    def _fake_run(cmd, **kwargs):
+        if "--version" in cmd:
+            return _FakeCompleted(0, "Google Chrome for Testing 134.0.6998.35\n", "")
+        if "--dump-dom" in cmd:
+            return _FakeCompleted(0, "<html><head></head><body></body></html>", "")
+        return _FakeCompleted(1, "", "unexpected args")
+
+    monkeypatch.setattr("app.common.subprocess.run", _fake_run)
+
+    assert get_browser_version(fake_bin) == "Google Chrome for Testing 134.0.6998.35"
+    assert get_browser_version(str(fake_bin)) == "Google Chrome for Testing 134.0.6998.35"
+    assert test_browser_headless(fake_bin)[0] is True
+    assert test_browser_headless(str(fake_bin))[0] is True
+
+    diag_path = diagnose_browser(fake_bin, studio_root=fake_studio)
+    diag_str = diagnose_browser(str(fake_bin), studio_root=str(fake_studio))
+    for diag in (diag_path, diag_str):
+        assert diag["executable"] == str(fake_bin)
+        assert diag["exists"] is True
+        assert diag["is_executable"] is True
+        assert diag["is_snap_stub"] is False
+        assert diag["headless_launch_ok"] is True
+        assert diag["remotion_version"] == "4.0.0"
+        assert "134.0.6998.35" in diag["version"]
+
+    # Verify ARS_BROWSER_EXECUTABLE gets populated with the resolved path when used
+    monkeypatch.setenv("ARS_BROWSER_EXECUTABLE", find_browser_executable(studio_root=str(fake_studio)) or "")
+    assert os.environ["ARS_BROWSER_EXECUTABLE"] == str(fake_bin)
+    assert find_browser_executable(studio_root=str(fake_studio)) == str(fake_bin)
 
 
 def test_installer_failure_handling(monkeypatch):

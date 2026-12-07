@@ -97,16 +97,20 @@ def get_ffprobe_bin() -> str:
     return found
 
 
-def is_snap_stub(browser_path: Path) -> bool:
+def _resolve_studio_root(studio_root: str | Path | None = None) -> Path:
+    return Path(studio_root).resolve() if studio_root else STUDIO_ROOT.resolve()
+
+
+def is_snap_stub(browser_path: str | Path) -> bool:
     """Detect Ubuntu Snap wrapper scripts/symlinks such as /usr/bin/chromium-browser."""
+    bp = Path(browser_path)
     try:
-        if not browser_path.exists() or not browser_path.is_file():
+        if not bp.exists() or not bp.is_file():
             return False
-        resolved_str = str(browser_path.resolve()).lower()
-        if resolved_str.endswith("/snap") or "/snap/" in resolved_str or "chromium-browser" in browser_path.name.lower():
-            # Treat /usr/bin/chromium-browser or snap-linked binaries as Snap stubs unless proven real
-            if browser_path.stat().st_size <= 65536:
-                snippet = browser_path.read_text(encoding="utf-8", errors="ignore").lower()
+        resolved_str = str(bp.resolve()).lower()
+        if resolved_str.endswith("/snap") or "/snap/" in resolved_str or "chromium-browser" in bp.name.lower():
+            if bp.stat().st_size <= 65536:
+                snippet = bp.read_text(encoding="utf-8", errors="ignore").lower()
                 if (
                     "requires the chromium snap" in snippet
                     or "snap install chromium" in snippet
@@ -116,8 +120,8 @@ def is_snap_stub(browser_path: Path) -> bool:
                     return True
             if resolved_str.endswith("/snap") or "/snap/" in resolved_str:
                 return True
-        if browser_path.stat().st_size <= 65536:
-            snippet = browser_path.read_text(encoding="utf-8", errors="ignore").lower()
+        if bp.stat().st_size <= 65536:
+            snippet = bp.read_text(encoding="utf-8", errors="ignore").lower()
             if (
                 "requires the chromium snap" in snippet
                 or "snap install chromium" in snippet
@@ -127,7 +131,7 @@ def is_snap_stub(browser_path: Path) -> bool:
         # Probe --version on POSIX to catch compiled Snap wrapper binaries
         if platform.system().lower() != "windows":
             proc = subprocess.run(
-                [str(browser_path), "--version"],
+                [str(bp), "--version"],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -144,9 +148,9 @@ def is_snap_stub(browser_path: Path) -> bool:
     return False
 
 
-def find_remotion_downloaded_browser(studio_root: Path | None = None) -> Path | None:
+def find_remotion_downloaded_browser(studio_root: str | Path | None = None) -> Path | None:
     """Locate Remotion-managed chrome-headless-shell inside node_modules/.remotion."""
-    root = (studio_root or STUDIO_ROOT).resolve()
+    root = _resolve_studio_root(studio_root)
     remotion_cache = root / "node_modules" / ".remotion"
     if not remotion_cache.exists():
         return None
@@ -162,24 +166,24 @@ def find_remotion_downloaded_browser(studio_root: Path | None = None) -> Path | 
     return None
 
 
-def _is_usable_browser_file(path: Path) -> bool:
-    if not path.exists() or not path.is_file():
+def _is_usable_browser_file(path: str | Path) -> bool:
+    p = Path(path)
+    if not p.exists() or not p.is_file():
         return False
-    if is_snap_stub(path):
+    if is_snap_stub(p):
         return False
-    if platform.system().lower() != "windows" and not os.access(path, os.X_OK):
+    if platform.system().lower() != "windows" and not os.access(p, os.X_OK):
         return False
     return True
 
 
-def find_browser_executable(studio_root: Path | None = None) -> str | None:
+def find_browser_executable(studio_root: str | Path | None = None) -> str | None:
     """Locate a real Chrome/Chromium/Chrome-Headless-Shell executable, rejecting Snap stubs."""
     env_b = os.environ.get("ARS_BROWSER_EXECUTABLE")
     if env_b:
         p = Path(env_b)
         if _is_usable_browser_file(p):
             return str(p)
-        # Explicit override was invalid or a Snap stub; do not silently accept it
         return None
 
     remotion_browser = find_remotion_downloaded_browser(studio_root=studio_root)
@@ -221,13 +225,14 @@ def find_browser_executable(studio_root: Path | None = None) -> str | None:
     return None
 
 
-def get_browser_version(browser_path: Path) -> str:
+def get_browser_version(browser_path: str | Path) -> str:
     """Query browser version cleanly across Linux and Windows."""
-    if not browser_path.exists() or is_snap_stub(browser_path):
+    bp = Path(browser_path)
+    if not bp.exists() or is_snap_stub(bp):
         return "unavailable (missing or Snap stub)"
     try:
         proc = subprocess.run(
-            [str(browser_path), "--version"],
+            [str(bp), "--version"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -242,27 +247,27 @@ def get_browser_version(browser_path: Path) -> str:
     except Exception as exc:
         return f"version-check-error: {exc}"
 
-    # Windows GUI chrome.exe prints empty stdout for --version; inspect sibling version folder
     if platform.system().lower() == "windows":
-        for child in sorted(browser_path.parent.iterdir(), reverse=True):
+        for child in sorted(bp.parent.iterdir(), reverse=True):
             if child.is_dir() and child.name[0].isdigit() and "." in child.name:
                 return f"Chrome/Edge {child.name}"
     return "unknown"
 
 
-def test_browser_headless(browser_path: Path, timeout: int = 20) -> tuple[bool, str]:
+def test_browser_headless(browser_path: str | Path, timeout: int = 20) -> tuple[bool, str]:
     """Verify the browser binary can actually launch in headless mode."""
-    if not browser_path.exists() or not browser_path.is_file():
-        return False, f"Browser executable does not exist: {browser_path}"
-    if is_snap_stub(browser_path):
-        return False, f"Browser path is an unusable Ubuntu Snap stub: {browser_path}"
-    if platform.system().lower() != "windows" and not os.access(browser_path, os.X_OK):
-        return False, f"Browser executable lacks execute permission: {browser_path}"
+    bp = Path(browser_path)
+    if not bp.exists() or not bp.is_file():
+        return False, f"Browser executable does not exist: {bp}"
+    if is_snap_stub(bp):
+        return False, f"Browser path is an unusable Ubuntu Snap stub: {bp}"
+    if platform.system().lower() != "windows" and not os.access(bp, os.X_OK):
+        return False, f"Browser executable lacks execute permission: {bp}"
 
     try:
         proc = subprocess.run(
             [
-                str(browser_path),
+                str(bp),
                 "--headless",
                 "--no-sandbox",
                 "--disable-gpu",
@@ -288,8 +293,8 @@ def test_browser_headless(browser_path: Path, timeout: int = 20) -> tuple[bool, 
         return False, str(exc)
 
 
-def get_remotion_version(studio_root: Path | None = None) -> str:
-    root = (studio_root or STUDIO_ROOT).resolve()
+def get_remotion_version(studio_root: str | Path | None = None) -> str:
+    root = _resolve_studio_root(studio_root)
     pkg = root / "node_modules" / "remotion" / "package.json"
     if pkg.exists():
         try:
@@ -299,7 +304,7 @@ def get_remotion_version(studio_root: Path | None = None) -> str:
     return "not_installed"
 
 
-def diagnose_browser(browser_path: str | Path | None = None, studio_root: Path | None = None) -> dict[str, Any]:
+def diagnose_browser(browser_path: str | Path | None = None, studio_root: str | Path | None = None) -> dict[str, Any]:
     """Gather complete pre-render browser and Remotion diagnostics."""
     resolved_str = str(browser_path) if browser_path else find_browser_executable(studio_root=studio_root)
     rem_ver = get_remotion_version(studio_root=studio_root)
