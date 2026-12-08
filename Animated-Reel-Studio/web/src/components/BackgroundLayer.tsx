@@ -1,19 +1,23 @@
 import React from "react";
-import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { StylePalette } from "../types";
+import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { SceneSpec, StylePalette } from "../types";
 
 export const BackgroundLayer: React.FC<{
   palette: StylePalette;
   sceneIndex: number;
-}> = ({ palette, sceneIndex }) => {
+  scene?: SceneSpec;
+}> = ({ palette, sceneIndex, scene }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   const t = frame / fps;
 
   // Parallax grid shift + radial orb motion
   const gridOffsetY = (t * 28 + sceneIndex * 40) % 80;
   const orbX = 50 + Math.sin(t * 0.6 + sceneIndex) * 18;
   const orbY = 30 + Math.cos(t * 0.45 + sceneIndex) * 12;
+  const backdropRel = scene?.visual_asset?.backdrop_rel_path;
+  const kenBurnsScale = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.0, 1.07]);
+  const kenBurnsShiftX = (sceneIndex % 2 === 0 ? 1 : -1) * interpolate(frame, [0, Math.max(1, durationInFrames)], [-10, 10]);
 
   // Deterministic lightweight particle positions (24 particles)
   const particles = Array.from({ length: 24 }, (_, idx) => {
@@ -33,6 +37,22 @@ export const BackgroundLayer: React.FC<{
         overflow: "hidden",
       }}
     >
+      {/* Scene-specific generated backdrop image (when available) with smooth Ken Burns motion */}
+      {backdropRel ? (
+        <Img
+          src={staticFile(backdropRel)}
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            opacity: 0.88,
+            transform: `scale(${kenBurnsScale}) translateX(${kenBurnsShiftX}px)`,
+          }}
+        />
+      ) : null}
+
       {/* Subtle animated perspective grid */}
       <div
         style={{
@@ -54,7 +74,7 @@ export const BackgroundLayer: React.FC<{
           left: `${orbX}%`,
           top: `${orbY}%`,
           transform: "translate(-50%, -50%)",
-          background: `radial-gradient(circle, ${palette.accent_primary}30 0%, ${palette.accent_primary}0C 42%, transparent 70%)`,
+          background: `radial-gradient(circle, ${palette.accent_primary}28 0%, ${palette.accent_primary}0A 42%, transparent 70%)`,
         }}
       />
 

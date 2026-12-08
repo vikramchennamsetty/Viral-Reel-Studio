@@ -15,6 +15,7 @@ from app.planner.planner import align_storyboard_to_audio_duration, generate_pla
 from app.quality_control.qc import run_quality_control
 from app.renderer.remotion_renderer import render_animated_reel
 from app.storyboard.schema import save_storyboard
+from app.visuals.scene_visuals import generate_scene_visuals
 
 logger = get_logger("pipeline")
 
@@ -78,13 +79,22 @@ def run_animated_reel_project(
     storyboard = align_storyboard_to_audio_duration(storyboard, actual_audio_duration=voice_dur)
     save_storyboard(storyboard, sb_path)
 
-    # Stage 3: Subtitles + Audio Mixing (Music Ducking + SFX + Loudness Normalization)
+    # Stage 3: Subtitles + Scene-Aware Visual Generation + Audio Mixing
     subtitles_info = generate_synced_subtitles(
         storyboard=storyboard,
         voice_wav=voice_wav,
         out_dir=proj_dir,
         project_id=pid,
     )
+    _notify("generating_visuals")
+    visual_info = generate_scene_visuals(
+        storyboard=storyboard,
+        subtitles_info=subtitles_info,
+        out_dir=proj_dir,
+        project_id=pid,
+    )
+    save_storyboard(storyboard, sb_path)
+
     mixed_wav = job_tmp / f"{pid}_mixed.wav"
     mix_res = mix_reel_audio(
         storyboard=storyboard,
@@ -123,6 +133,7 @@ def run_animated_reel_project(
         min_duration_override=min_dur_bound,
         reports_dir=out_base / "Reports",
         preview_dir=out_base / "Preview",
+        visual_info=visual_info,
     )
 
     manifest = {
@@ -134,6 +145,15 @@ def run_animated_reel_project(
         "tts_provider": tts_res.get("provider"),
         "voice_model": tts_res.get("voice_model"),
         "storyboard_path": str(sb_path),
+        "visual_manifest_path": visual_info.get("manifest_path"),
+        "reel_visual_identity": visual_info.get("reel_visual_identity"),
+        "visual_summary": {
+            "scene_count": len(visual_info.get("scenes", [])),
+            "unique_prompt_count": visual_info.get("unique_prompt_count", 0),
+            "unique_background_count": visual_info.get("unique_background_count", 0),
+            "fallback_count": visual_info.get("fallback_count", 0),
+        },
+        "scene_visuals": visual_info.get("scenes", []),
         "subtitles_srt": subtitles_info.get("srt_path"),
         "output_mp4": str(out_mp4),
         "qc_report_path": str(out_base / "Reports" / f"{pid}_qc_report.json"),
@@ -146,5 +166,6 @@ def run_animated_reel_project(
         "ok": qc_report.get("automated_technical_status") == "PASS",
         "manifest": manifest,
         "storyboard": storyboard,
+        "visual_info": visual_info,
         "qc_report": qc_report,
     }

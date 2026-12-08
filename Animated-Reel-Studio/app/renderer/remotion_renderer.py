@@ -153,6 +153,7 @@ def render_animated_reel(
         "hook": storyboard["hook"],
         "ending_cta": storyboard["ending_cta"],
         "estimated_duration_sec": storyboard["estimated_duration_sec"],
+        "reel_visual_identity": storyboard.get("reel_visual_identity"),
         "scenes": storyboard["scenes"],
         "subtitles": subtitles_info.get("cues", []),
     }
@@ -162,6 +163,15 @@ def render_animated_reel(
     props_path = job_tmp / f"{project_id}_props.json"
     silent_mp4 = job_tmp / f"{project_id}_video_only.mp4"
     props_path.write_text(json.dumps(props, indent=2), encoding="utf-8")
+
+    # Stage scene-specific visual assets into Remotion public/scene_assets/<project_id>/ for staticFile() access
+    staged_assets_dir = STUDIO_ROOT / "web" / "public" / "scene_assets" / project_id
+    staged_assets_dir.mkdir(parents=True, exist_ok=True)
+    for sc in storyboard.get("scenes", []):
+        va = sc.get("visual_asset") or {}
+        src_p = va.get("backdrop_path")
+        if src_p and Path(src_p).exists():
+            shutil.copy2(src_p, staged_assets_dir / Path(src_p).name)
 
     launch_settings = get_remotion_chromium_launch_settings(gl_mode)
     cmd = build_remotion_render_command(
@@ -180,23 +190,26 @@ def render_animated_reel(
         concurrency,
         launch_settings["chromiumOptions"],
     )
-    proc = subprocess.Popen(
-        cmd,
-        cwd=str(STUDIO_ROOT),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
     out_lines: list[str] = []
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        ln = line.rstrip()
-        if ln:
-            out_lines.append(ln)
-            logger.info(ln)
-    rc = proc.wait(timeout=3600)
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            cwd=str(STUDIO_ROOT),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            ln = line.rstrip()
+            if ln:
+                out_lines.append(ln)
+                logger.info(ln)
+        rc = proc.wait(timeout=3600)
+    finally:
+        shutil.rmtree(staged_assets_dir, ignore_errors=True)
     combined_log = "\n".join(out_lines)
     if rc != 0 or not silent_mp4.exists():
         logger.error("Remotion render failed (rc=%d)", rc)

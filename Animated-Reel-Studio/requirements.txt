@@ -20,3 +20,7 @@ python-multipart>=0.0.9
 
 # Testing
 pytest>=8.0.0
+
+# Optional Google Drive API v3 Sync (used by GitHub Actions daily runner)
+google-api-python-client>=2.140.0
+google-auth>=2.30.0

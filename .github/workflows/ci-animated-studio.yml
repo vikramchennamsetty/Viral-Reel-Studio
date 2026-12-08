@@ -31,4 +31,4 @@ jobs:
 
       - name: Run Animated-Reel-Studio unit and queue tests
         run: |
-          pytest Animated-Reel-Studio/tests/test_planner.py Animated-Reel-Studio/tests/test_audio_and_subtitles.py Animated-Reel-Studio/tests/test_drive_queue_animated.py -v
+          pytest Animated-Reel-Studio/tests/test_planner.py Animated-Reel-Studio/tests/test_audio_and_subtitles.py Animated-Reel-Studio/tests/test_drive_queue_animated.py Animated-Reel-Studio/tests/test_scene_visuals_and_daily_scheduler.py -v

@@ -22,6 +22,7 @@ VALID_JOB_STATES = (
     "planning",
     "storyboard_ready",
     "generating_audio",
+    "generating_visuals",
     "rendering",
     "quality_check",
     "completed",
@@ -32,6 +33,7 @@ ACTIVE_IN_FLIGHT_STATES = {
     "planning",
     "storyboard_ready",
     "generating_audio",
+    "generating_visuals",
     "rendering",
     "quality_check",
 }
@@ -82,6 +84,7 @@ def ensure_animated_drive_structure(drive_root: Path) -> dict[str, Path]:
         "output": drive_root / "OUTPUT",
         "out_final": drive_root / "OUTPUT" / "Final",
         "out_projects": drive_root / "OUTPUT" / "Projects",
+        "out_preview": drive_root / "OUTPUT" / "Preview",
         "out_reports": drive_root / "OUTPUT" / "Reports",
         "assets": drive_root / "ASSETS",
         "music": drive_root / "MUSIC",
@@ -316,8 +319,9 @@ def process_drive_queue(
     retry_failed: bool = False,
     prefer_ollama: bool = True,
     wait_sec: float = 0.5,
+    max_jobs: int | None = None,
 ) -> dict[str, Any]:
-    """Process all pending Animated-Reel-Studio jobs sequentially using local work_root."""
+    """Process pending Animated-Reel-Studio jobs sequentially using local work_root."""
     dirs = ensure_animated_drive_structure(drive_root)
     recovered = recover_interrupted_jobs(drive_root)
     requeued = retry_failed_jobs(drive_root) if retry_failed else []
@@ -332,6 +336,9 @@ def process_drive_queue(
                 pending_files.append(jf)
         except Exception:
             continue
+
+    if max_jobs is not None and max_jobs >= 0:
+        pending_files = pending_files[:max_jobs]
 
     results = []
     for jf in pending_files:
@@ -366,15 +373,25 @@ def process_drive_queue(
                 on_stage=_update_stage,
             )
 
-            # Upload final MP4, Project files, and QC reports to Drive OUTPUT/
+            # Upload final MP4, Project files (including visuals/), Preview QC frames, and QC reports to Drive OUTPUT/
             mp4_src = Path(res["manifest"]["output_mp4"])
             mp4_dest = _unique_dest(dirs["out_final"], mp4_src.name)
             _atomic_copy(mp4_src, mp4_dest)
 
+            proj_src_dir = local_out / "Projects" / jid
             proj_dest_dir = dirs["out_projects"] / jid
-            for pf in sorted((local_out / "Projects" / jid).glob("*")):
+            for pf in sorted(proj_src_dir.rglob("*")):
                 if pf.is_file():
-                    _atomic_copy(pf, _unique_dest(proj_dest_dir, pf.name))
+                    rel_pf = pf.relative_to(proj_src_dir)
+                    target_pf = proj_dest_dir / rel_pf
+                    _atomic_copy(pf, _unique_dest(target_pf.parent, target_pf.name))
+
+            preview_src_dir = local_out / "Preview" / f"{jid}_qc_frames"
+            preview_dest_dir = dirs["out_preview"] / f"{jid}_qc_frames"
+            if preview_src_dir.exists():
+                for qf in sorted(preview_src_dir.glob("*")):
+                    if qf.is_file():
+                        _atomic_copy(qf, _unique_dest(preview_dest_dir, qf.name))
 
             for rf in sorted((local_out / "Reports").glob("*")):
                 if rf.is_file():
@@ -384,6 +401,8 @@ def process_drive_queue(
             job["updated_at"] = _utc_now()
             job["outputs"] = {
                 "final_mp4": str(mp4_dest),
+                "projects_dir": str(proj_dest_dir),
+                "preview_dir": str(preview_dest_dir),
                 "reports_dir": str(dirs["out_reports"]),
                 "qc_status": res["manifest"]["qc_status"],
             }

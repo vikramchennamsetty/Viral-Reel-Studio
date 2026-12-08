@@ -1,0 +1,132 @@
+name: Animated-Reel-Studio Daily Production
+
+# Target schedule: daily at 18:00 IST (12:30 UTC).
+# IMPORTANT: Production scheduling stays DISABLED until Google Drive secrets,
+# Drive upload verification (--check-drive-auth), and an end-to-end dispatch test pass.
+# Once verified:
+#   1. Uncomment the `schedule:` block below.
+#   2. Set repository variable `ARS_ENABLE_DAILY_SCHEDULE` = `true`.
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Number of distinct topics to render (production default: 2)"
+        required: true
+        default: "2"
+        type: string
+      dry_run:
+        description: "Dry run (select topics only, no video rendering)"
+        required: true
+        default: true
+        type: boolean
+      smoke_duration:
+        description: "Allow <60s durations for quick smoke tests (false enforces 60-90s)"
+        required: true
+        default: false
+        type: boolean
+      sync_drive:
+        description: "Sync queue & outputs with Google Drive via secrets"
+        required: true
+        default: false
+        type: boolean
+      retry_failed:
+        description: "Retry previously failed jobs before processing pending queue"
+        required: true
+        default: false
+        type: boolean
+  # schedule:
+  #   - cron: "30 12 * * *" # 18:00 IST (12:30 UTC) daily
+
+concurrency:
+  group: animated-reel-daily-production
+  cancel-in-progress: false
+
+jobs:
+  daily-animated-reels:
+    if: github.event_name == 'workflow_dispatch' || vars.ARS_ENABLE_DAILY_SCHEDULE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ARS_DRIVE_ROOT: ${{ runner.temp }}/ars_drive_mirror
+      ARS_REMOTION_CONCURRENCY: "1"
+      ARS_REMOTION_GL: swiftshader
+      GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_ROOT_FOLDER_ID }}
+      GDRIVE_OAUTH_CLIENT_ID: ${{ secrets.GDRIVE_OAUTH_CLIENT_ID }}
+      GDRIVE_OAUTH_CLIENT_SECRET: ${{ secrets.GDRIVE_OAUTH_CLIENT_SECRET }}
+      GDRIVE_OAUTH_REFRESH_TOKEN: ${{ secrets.GDRIVE_OAUTH_REFRESH_TOKEN }}
+      GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: Animated-Reel-Studio/package-lock.json
+
+      - name: Install FFmpeg, fonts, and headless Chrome libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ffmpeg fonts-dejavu-core fonts-liberation \
+            ca-certificates curl \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
+            libgbm1 libpango-1.0-0 libcairo2 libgtk-3-0
+          sudo apt-get install -y --no-install-recommends libasound2t64 || \
+            sudo apt-get install -y --no-install-recommends libasound2
+
+      - name: Install Python and Node dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-cache-dir -r Animated-Reel-Studio/requirements.txt
+          cd Animated-Reel-Studio && npm ci --no-audit --no-fund
+
+      - name: Install Piper voice & Remotion Chrome Headless Shell
+        run: |
+          python Animated-Reel-Studio/scripts/download_piper_voice.py
+          python Animated-Reel-Studio/scripts/install_remotion_browser.py
+          python Animated-Reel-Studio/scripts/setup_check.py
+
+      - name: Verify Google Drive credentials (when sync enabled)
+        if: inputs.sync_drive == true || github.event_name == 'schedule'
+        run: |
+          python Animated-Reel-Studio/scripts/run_daily_production.py --check-drive-auth
+
+      - name: Run daily Animated-Reel-Studio production
+        run: |
+          ARGS="--drive-root $ARS_DRIVE_ROOT --work-dir ${{ runner.temp }}/ars_work --count ${{ inputs.count || '2' }} --no-ollama"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          if [ "${{ inputs.smoke_duration }}" = "true" ]; then
+            ARGS="$ARGS --smoke-duration"
+          fi
+          if [ "${{ inputs.retry_failed }}" = "true" ]; then
+            ARGS="$ARGS --retry-failed"
+          fi
+          if [ "${{ inputs.sync_drive }}" = "true" ] || [ "${{ github.event_name }}" = "schedule" ]; then
+            ARGS="$ARGS --sync-drive"
+          fi
+          python Animated-Reel-Studio/scripts/run_daily_production.py $ARGS
+
+      - name: Upload QC reports, visual manifests, and preview frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: animated-reel-daily-outputs-${{ github.run_id }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/ars_drive_mirror/OUTPUT/Reports/
+            ${{ runner.temp }}/ars_drive_mirror/OUTPUT/Preview/
+            ${{ runner.temp }}/ars_drive_mirror/OUTPUT/Projects/
+            ${{ runner.temp }}/ars_drive_mirror/INBOX/_jobs/

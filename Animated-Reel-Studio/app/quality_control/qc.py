@@ -102,6 +102,7 @@ def run_quality_control(
     min_duration_override: float | None = None,
     reports_dir: Path | None = None,
     preview_dir: Path | None = None,
+    visual_info: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Validate final animated Reel MP4 and generate JSON + Markdown QC reports."""
     settings = load_settings()
@@ -139,6 +140,14 @@ def run_quality_control(
     if voice_duration_sec and voice_duration_sec > 0:
         narration_sync_ok = actual_dur >= (voice_duration_sec - 0.5) and abs(actual_dur - float(storyboard.get("estimated_duration_sec", actual_dur))) <= 2.5
 
+    vis_scenes = (visual_info or {}).get("scenes", [])
+    vis_ok = True
+    if visual_info is not None:
+        sc_count = len(storyboard.get("scenes", []))
+        assets_exist = all(Path(vs.get("asset_path", "")).exists() for vs in vis_scenes) if vis_scenes else False
+        unique_ok = int(visual_info.get("unique_prompt_count", 0)) == sc_count and sc_count > 0
+        vis_ok = assets_exist and unique_ok
+
     max_db = audio_lvl.get("max_volume_db")
     mean_db = audio_lvl.get("mean_volume_db")
     checks = {
@@ -158,6 +167,7 @@ def run_quality_control(
         "subtitle_timing_valid": sub_timing_ok,
         "subtitle_safe_margins": sub_margins_ok,
         "music_and_sfx_mixed": bool(mixer_info.get("ok")),
+        "scene_visuals_verified": vis_ok,
         "preview_frames_extracted": len(frames) > 0,
     }
 
@@ -185,6 +195,12 @@ def run_quality_control(
             "alignment_mode": subtitles_info.get("alignment_mode"),
             "cue_count": len(cues),
         },
+        "scene_visuals_info": {
+            "manifest_path": (visual_info or {}).get("manifest_path"),
+            "unique_prompt_count": (visual_info or {}).get("unique_prompt_count"),
+            "unique_background_count": (visual_info or {}).get("unique_background_count"),
+            "fallback_count": (visual_info or {}).get("fallback_count"),
+        } if visual_info is not None else None,
         "black_frame_details": black_chk,
         "decode_details": dec_chk,
         "preview_frames": frames,

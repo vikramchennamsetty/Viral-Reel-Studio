@@ -43,8 +43,15 @@ export const SceneRenderer: React.FC<{
 
   // Subtle continuous camera drift
   const camZoom = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.0, 1.035]);
-  const threeVariant = THREE_TEMPLATE_MAP[scene.template];
+  const motif = scene.visual_brief?.motif || "";
+  const threeVariant =
+    THREE_TEMPLATE_MAP[scene.template] ||
+    (motif === "orbital_cosmos" || motif === "gravity_waves" ? "orbital_planet" : undefined);
   const subMotion = fadeSlideUp(frame, fps, 8, 24);
+  const diagramNodes =
+    scene.text_overlays.bullets && scene.text_overlays.bullets.length >= 2
+      ? scene.text_overlays.bullets
+      : scene.visual_brief?.caption_keywords?.slice(0, 3).map((k) => k.toUpperCase()) || scene.main_objects;
 
   return (
     <AbsoluteFill
@@ -60,6 +67,25 @@ export const SceneRenderer: React.FC<{
     >
       {/* Top Heading Block */}
       <div style={{ width: "100%", textAlign: "center" }}>
+        {motif ? (
+          <div
+            style={{
+              display: "inline-block",
+              marginBottom: 14,
+              padding: "6px 18px",
+              borderRadius: 999,
+              border: `1.5px solid ${palette.accent_primary}66`,
+              background: "rgba(7, 11, 25, 0.65)",
+              color: palette.accent_primary,
+              fontSize: 20,
+              fontWeight: 700,
+              letterSpacing: 1.8,
+              textTransform: "uppercase",
+            }}
+          >
+            {motif.replace(/_/g, " ")}
+          </div>
+        ) : null}
         <KineticHeading
           heading={scene.text_overlays.heading || scene.visual_description}
           keyword={scene.text_overlays.highlight_keyword}
@@ -89,9 +115,9 @@ export const SceneRenderer: React.FC<{
             label={scene.text_overlays.highlight_keyword || "IMPACT"}
           />
         ) : scene.template === "animated_diagram" ? (
-          <AnimatedDiagram palette={palette} nodes={scene.text_overlays.bullets || scene.main_objects} />
+          <AnimatedDiagram palette={palette} nodes={diagramNodes} />
         ) : scene.template === "infographic_steps" ? (
-          <InfographicSteps palette={palette} bullets={scene.text_overlays.bullets || []} />
+          <InfographicSteps palette={palette} bullets={diagramNodes} />
         ) : scene.template === "cta_outro" ? (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 28 }}>
             <CharacterIllustration palette={palette} />

@@ -12,6 +12,7 @@ node_modules/
 web/node_modules/
 .remotion/
 web/.remotion/
+web/public/scene_assets/
 dist/
 web/dist/
 npm-debug.log*

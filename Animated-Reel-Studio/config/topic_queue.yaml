@@ -1,0 +1,79 @@
+# Configurable Daily Topic Queue for Animated-Reel-Studio
+# Daily automated runs pick 2 distinct enabled topics not yet recorded in Drive ARCHIVE/job_registry.json.
+
+defaults:
+  target_duration_sec: 70.0
+  min_duration_sec: 60.0
+  max_duration_sec: 90.0
+  reels_per_run: 2
+
+topics:
+  - topic: "How AI agents plan, test, and verify software autonomously"
+    category: "Technology and AI"
+    style: "CYBER_EXPLAINER"
+    target_duration_sec: 70.0
+    enabled: true
+    priority: 100
+
+  - topic: "Why black holes warp time and bend starlight around the horizon"
+    category: "Science and facts"
+    style: "COSMIC_SCIENCE"
+    target_duration_sec: 72.0
+    enabled: true
+    priority: 95
+
+  - topic: "How compounding unit economics separate durable startups from hype"
+    category: "Business and finance education"
+    style: "FINANCE_CLEAN"
+    target_duration_sec: 68.0
+    enabled: true
+    priority: 90
+
+  - topic: "The night an offline vault server kept logging signals every twelve minutes"
+    category: "Fictional storytelling"
+    style: "MYSTERY_NOIR"
+    target_duration_sec: 74.0
+    enabled: true
+    priority: 85
+
+  - topic: "Why distributed queues prevent duplicate work and data corruption at scale"
+    category: "Technology and AI"
+    style: "CYBER_EXPLAINER"
+    target_duration_sec: 70.0
+    enabled: true
+    priority: 80
+
+  - topic: "How gravitational waves ripple across billions of light years"
+    category: "Science and facts"
+    style: "COSMIC_SCIENCE"
+    target_duration_sec: 70.0
+    enabled: true
+    priority: 75
+
+  - topic: "Why retention outperforms paid acquisition for long-term cashflow"
+    category: "Business and finance education"
+    style: "FINANCE_CLEAN"
+    target_duration_sec: 68.0
+    enabled: true
+    priority: 70
+
+  - topic: "How deterministic schemas turn unpredictable AI outputs into reliable pipelines"
+    category: "Educational explainers"
+    style: "CYBER_EXPLAINER"
+    target_duration_sec: 70.0
+    enabled: true
+    priority: 65
+
+  - topic: "How neural attention mechanisms route context across long sequences"
+    category: "Technology and AI"
+    style: "CYBER_EXPLAINER"
+    target_duration_sec: 72.0
+    enabled: true
+    priority: 60
+
+  - topic: "Why atomic clocks tick slower near massive gravitational wells"
+    category: "Science and facts"
+    style: "COSMIC_SCIENCE"
+    target_duration_sec: 70.0
+    enabled: true
+    priority: 55

@@ -9,12 +9,13 @@ import { AnimatedReelProps, STYLE_PALETTES } from "../types";
 export const AnimatedReel: React.FC<AnimatedReelProps> = ({
   category,
   style,
+  reel_visual_identity,
   scenes,
   subtitles,
   audio_file,
 }) => {
   const { fps } = useVideoConfig();
-  const palette = STYLE_PALETTES[style] || STYLE_PALETTES.CYBER_EXPLAINER;
+  const palette = reel_visual_identity?.palette || STYLE_PALETTES[style] || STYLE_PALETTES.CYBER_EXPLAINER;
 
   return (
     <AbsoluteFill
@@ -31,7 +32,7 @@ export const AnimatedReel: React.FC<AnimatedReelProps> = ({
         const durFrames = Math.max(15, Math.round(scene.duration_sec * fps));
         return (
           <Sequence key={scene.scene_id} from={fromFrame} durationInFrames={durFrames}>
-            <BackgroundLayer palette={palette} sceneIndex={idx} />
+            <BackgroundLayer palette={palette} sceneIndex={idx} scene={scene} />
             <ProgressBar
               palette={palette}
               category={category}

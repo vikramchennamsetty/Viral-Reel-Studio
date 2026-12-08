@@ -117,9 +117,12 @@ STORYBOARD_JSON_SCHEMA: dict[str, Any] = {
                     "transition": {"type": "string", "enum": ["cut", "crossfade", "wipe_up", "zoom_through"]},
                     "music_cue": {"type": "string"},
                     "sfx_cue": {"type": "string", "enum": SFX_CUES},
+                    "visual_brief": {"type": "object"},
+                    "visual_asset": {"type": "object"},
                 },
             },
         },
+        "reel_visual_identity": {"type": "object"},
     },
 }
 
@@ -148,6 +151,8 @@ class SceneSpec(BaseModel):
     transition: str = "crossfade"
     music_cue: str = "steady"
     sfx_cue: str = "none"
+    visual_brief: dict[str, Any] | None = None
+    visual_asset: dict[str, Any] | None = None
 
 
 class StoryboardModel(BaseModel):
@@ -164,6 +169,7 @@ class StoryboardModel(BaseModel):
     estimated_duration_sec: float
     music_mood: str
     ending_cta: str
+    reel_visual_identity: dict[str, Any] | None = None
     scenes: list[SceneSpec]
 
 

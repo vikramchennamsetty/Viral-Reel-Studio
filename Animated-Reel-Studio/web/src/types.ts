@@ -49,6 +49,34 @@ export interface TextOverlaySpec {
   bullets?: string[];
 }
 
+export interface VisualBriefSpec {
+  scene_id: string;
+  motif: string;
+  visual_kind: string;
+  caption_keywords?: string[];
+  visual_prompt?: string;
+  background_signature?: string;
+}
+
+export interface VisualAssetSpec {
+  scene_id: string;
+  backdrop_path?: string;
+  backdrop_rel_path?: string;
+  motif?: string;
+  visual_kind?: string;
+  source?: string;
+  license?: string;
+  fallback_used?: boolean;
+}
+
+export interface ReelVisualIdentity {
+  theme_id: string;
+  style: string;
+  category: string;
+  palette: StylePalette;
+  grid_language?: string;
+}
+
 export interface SceneSpec {
   scene_id: string;
   template: string;
@@ -66,6 +94,8 @@ export interface SceneSpec {
   transition: "cut" | "crossfade" | "wipe_up" | "zoom_through";
   music_cue: string;
   sfx_cue: string;
+  visual_brief?: VisualBriefSpec;
+  visual_asset?: VisualAssetSpec;
 }
 
 export interface SubtitleWord {
@@ -89,6 +119,7 @@ export type AnimatedReelProps = {
   hook: string;
   ending_cta: string;
   estimated_duration_sec: number;
+  reel_visual_identity?: ReelVisualIdentity;
   scenes: SceneSpec[];
   subtitles: SubtitleCue[];
   audio_file?: string;
