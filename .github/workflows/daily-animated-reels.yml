@@ -47,7 +47,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      ARS_DRIVE_ROOT: ${{ runner.temp }}/ars_drive_mirror
+      env:
+  ARS_DRIVE_ROOT: ${{ github.workspace }}/.tmp/ars_drive_mirror
       ARS_REMOTION_CONCURRENCY: "1"
       ARS_REMOTION_GL: swiftshader
       GDRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_ROOT_FOLDER_ID }}
